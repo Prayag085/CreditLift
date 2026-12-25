@@ -32,6 +32,7 @@ import PrivacyBanner from '../components/common/PrivacyBanner.jsx';
 import ChartTooltip from '../components/charts/ChartTooltip.jsx';
 import { useCreditMetrics } from '../hooks/useCreditMetrics.js';
 import {
+  IS_LOCAL_ML_API,
   ML_API_BASE_URL,
   fetchMLHealth,
   fetchMLModelInfo,
@@ -318,18 +319,29 @@ export default function MLCreditRiskAnalyzer() {
         </div>
       </Card>
 
+      {apiStatus === 'checking' && !IS_LOCAL_ML_API && (
+        <div className="alert info" style={{ padding: '10px 14px' }}>
+          <Loader2 size={16} className="alert-icon spin" />
+          <div className="alert-content" style={{ fontSize: 12.5 }}>
+            Connecting to the deployed ML backend… If the free-tier server was sleeping, the first wake-up can take up to 30–50 seconds.
+          </div>
+        </div>
+      )}
+
       {apiStatus === 'offline' && (
         <div className="alert danger">
           <ServerCrash size={18} className="alert-icon" />
           <div className="alert-content">
             <div className="alert-title">FastAPI ML Backend Is Not Reachable</div>
-            <p style={{ marginBottom: 6 }}>{infoError}</p>
-            <div style={{ fontSize: 12 }}>
-              Start it locally from a terminal:
-              <code style={{ display: 'block', marginTop: 4, background: 'rgba(255,255,255,0.6)', padding: '6px 8px', borderRadius: 6 }}>
-                cd ml-backend &amp;&amp; python -m uvicorn app.main:app --reload --port 8000
-              </code>
-            </div>
+            <p style={{ marginBottom: IS_LOCAL_ML_API ? 6 : 0 }}>{infoError}</p>
+            {IS_LOCAL_ML_API && (
+              <div style={{ fontSize: 12 }}>
+                Start it locally from a terminal:
+                <code style={{ display: 'block', marginTop: 4, background: 'rgba(255,255,255,0.6)', padding: '6px 8px', borderRadius: 6 }}>
+                  cd ml-backend &amp;&amp; python -m uvicorn app.main:app --reload --port 8000
+                </code>
+              </div>
+            )}
           </div>
         </div>
       )}

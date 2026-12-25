@@ -12,6 +12,7 @@ Run locally:
 
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -43,8 +44,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Configure CORS for the local Vite frontend (dev + preview ports)
-ALLOWED_ORIGINS = [
+# Configure CORS for local development and deployed Vercel frontend origins.
+# Additional exact origins can be supplied via comma-separated ALLOWED_ORIGINS env var.
+DEFAULT_LOCAL_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",
@@ -53,9 +55,22 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:3000",
 ]
 
+extra_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+ALLOWED_ORIGINS = list(dict.fromkeys(DEFAULT_LOCAL_ORIGINS + extra_origins))
+ALLOWED_ORIGIN_REGEX = os.getenv(
+    "ALLOWED_ORIGIN_REGEX",
+    r"^https://([a-zA-Z0-9-]+\.)?vercel\.app$",
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Accept"],

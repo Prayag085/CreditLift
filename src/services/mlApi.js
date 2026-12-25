@@ -1,12 +1,14 @@
 /**
- * CreditLift Phase 2 — ML Backend API Client
- * Communicates with the local FastAPI service hosting the trained Random Forest model.
+ * CreditLift — ML Backend API Client
+ * Communicates with the FastAPI service hosting the trained Random Forest model.
+ * Uses VITE_ML_API_URL in production (e.g., Render) and falls back to localhost:8000 for local dev.
  */
 
 const DEFAULT_BASE_URL = 'http://localhost:8000';
 export const ML_API_BASE_URL = (import.meta.env.VITE_ML_API_URL || DEFAULT_BASE_URL).replace(/\/+$/, '');
+export const IS_LOCAL_ML_API = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(ML_API_BASE_URL);
 
-async function requestJson(path, options = {}, timeoutMs = 10000) {
+async function requestJson(path, options = {}, timeoutMs = 45000) {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
@@ -43,11 +45,17 @@ async function requestJson(path, options = {}, timeoutMs = 10000) {
     return data;
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error('The ML backend request timed out. Confirm FastAPI is running on port 8000.');
+      throw new Error(
+        IS_LOCAL_ML_API
+          ? 'The local ML backend request timed out. Confirm FastAPI is running on port 8000.'
+          : 'The ML backend took too long to respond. Free-tier hosting may be waking up—please click Retry Connection.'
+      );
     }
     if (err instanceof TypeError) {
       throw new Error(
-        `Could not connect to the ML backend at ${ML_API_BASE_URL}. Start FastAPI using "uvicorn app.main:app --reload --port 8000" inside ml-backend/.`
+        IS_LOCAL_ML_API
+          ? `Could not connect to the ML backend at ${ML_API_BASE_URL}. Start FastAPI using "uvicorn app.main:app --reload --port 8000" inside ml-backend/.`
+          : `Could not reach the ML backend service at ${ML_API_BASE_URL}. The server may be starting up or temporarily unavailable—please try again in a few seconds.`
       );
     }
     throw err;
@@ -57,11 +65,11 @@ async function requestJson(path, options = {}, timeoutMs = 10000) {
 }
 
 export function fetchMLHealth() {
-  return requestJson('/health', { method: 'GET' }, 5000);
+  return requestJson('/health', { method: 'GET' }, 45000);
 }
 
 export function fetchMLModelInfo() {
-  return requestJson('/model-info', { method: 'GET' }, 8000);
+  return requestJson('/model-info', { method: 'GET' }, 30000);
 }
 
 export function predictCreditRiskML(payload) {
@@ -71,6 +79,6 @@ export function predictCreditRiskML(payload) {
       method: 'POST',
       body: JSON.stringify(payload),
     },
-    12000
+    45000
   );
 }
